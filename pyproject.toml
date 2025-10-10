@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-redact-mcp = "redact_mcp.server:mcp"
+redact-mcp = "redact_mcp.server:main"
 
 [build-system]
 requires = ["hatchling"]

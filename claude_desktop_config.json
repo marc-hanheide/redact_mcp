@@ -6,9 +6,7 @@
         "--directory",
         "/Users/mhanheide/workspace/redact_mcp",
         "run",
-        "fastmcp",
-        "run",
-        "redact_mcp.server:mcp"
+        "redact-mcp"
       ]
     }
   }

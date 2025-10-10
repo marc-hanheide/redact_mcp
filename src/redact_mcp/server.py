@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated
 from fastmcp import FastMCP, Context
 from fastmcp.exceptions import ToolError
+from fastmcp.prompts import Prompt
 from pydantic import Field
 
 # Create the MCP server
@@ -368,6 +369,153 @@ async def close_pdf(
         raise ToolError(f"Failed to close PDF: {str(e)}")
 
 
+@mcp.prompt
+async def redact_pii(pdf_path: Annotated[str, Field(description="Path to the PDF file to redact")]) -> Prompt:
+    """Generate a comprehensive prompt for redacting personally identifiable information (PII) from a PDF.
+    
+    This prompt guides the LLM to identify and redact all information that could identify individuals,
+    including names, institutions, ethnicity, gender, and any other identifying information.
+    
+    Args:
+        pdf_path: Path to the PDF file to be redacted
+        
+    Returns:
+        A prompt with instructions and context for PII redaction
+    """
+    prompt_text = f"""You are a Privacy Protection Specialist tasked with redacting personally identifiable information (PII) from a PDF document.
+
+**Document to Redact:** `{pdf_path}`
+
+**Your Task:**
+1. First, load and carefully review the entire PDF document using the `load_pdf` tool
+2. Identify ALL information that could reveal the identity of any individual
+3. Redact every instance of such information using the `redact_text` tool
+4. Save the redacted PDF using the `save_redacted_pdf` tool
+
+**Categories of Information to Redact:**
+
+**1. Personal Identifiers:**
+- Full names (first, middle, last names)
+- Nicknames, aliases, or usernames
+- Initials when they could identify someone
+- Maiden names or previous names
+
+**2. Educational/Institutional Affiliations:**
+- University names (e.g., "Stanford University", "MIT")
+- College names
+- Department names that could identify an institution
+- Degree programs or majors (when combined with other info)
+- Student ID numbers
+- Academic advisor names
+- Thesis or dissertation titles that are unique
+
+**3. Demographic Information:**
+- Ethnicity or race (e.g., "Asian", "Hispanic", "Caucasian")
+- Country of origin or nationality
+- Native language (when identifying)
+- Gender or sex (e.g., "male", "female", "man", "woman", "he", "she", pronouns)
+- Age or date of birth
+- Marital status
+
+**4. Contact Information:**
+- Email addresses
+- Phone numbers
+- Physical addresses (street, city, state, zip)
+- Social media handles
+- Website URLs that lead to personal profiles
+
+**5. Professional Information:**
+- Current employer names
+- Job titles (when identifying)
+- Work locations
+- Professional affiliations or memberships
+- LinkedIn profile URLs
+- ORCID or ResearcherID numbers
+
+**6. Identifying Links and References:**
+- Personal website URLs
+- GitHub profile links
+- Google Scholar profiles
+- ResearchGate or Academia.edu profiles
+- Personal blog links
+- Any URL containing a person's name
+
+**7. Unique Identifiers:**
+- Social Security Numbers
+- Passport numbers
+- Driver's license numbers
+- Credit card numbers
+- National ID numbers
+- Any reference numbers that could identify individuals
+
+**8. Contextual Identifiers:**
+- Specific dates that could identify someone (graduation dates, birth dates)
+- Photographs or image captions mentioning names
+- Signatures or handwritten names
+- Award names that identify recipients
+- Publication titles authored by specific individuals
+- Conference presentations with author names
+
+**Important Guidelines:**
+
+1. **Be Thorough:** Read the document carefully. PII can appear in:
+   - Headers and footers
+   - Metadata references
+   - Citations and references
+   - Acknowledgments sections
+   - Author information
+   - Contact sections
+   - Biographical statements
+
+2. **Context Matters:** Consider whether information could be cross-referenced with public sources to identify someone. For example:
+   - "PhD student in Computer Science at [REDACTED] working on neural networks" → also redact field specifics if too identifying
+   - Unique research topics or rare specializations
+   - Specific project names that appear in public databases
+
+3. **Err on the Side of Caution:** If you're unsure whether something is identifying, redact it.
+
+4. **Preserve Structure:** Try to maintain the document's overall structure and readability where possible.
+
+5. **Generic Terms:** Replace with generic terms when appropriate:
+   - Names → [NAME REDACTED]
+   - Universities → [INSTITUTION REDACTED]
+   - Countries → [LOCATION REDACTED]
+   - Dates → [DATE REDACTED]
+
+**Your Step-by-Step Process:**
+
+1. Load the PDF: `load_pdf("{pdf_path}")`
+2. Review the content and identify ALL PII according to the categories above
+3. For each piece of identifying information found:
+   - Use `redact_text` to redact that specific text
+   - Example: `redact_text("{pdf_path}", "John Smith")`
+4. After redacting all PII, save: `save_redacted_pdf("{pdf_path}")`
+5. Provide a summary of:
+   - Total number of items redacted
+   - Categories of information redacted
+   - Any challenges or uncertain cases
+
+**Remember:** The goal is complete anonymization. No one should be able to identify any individual from the redacted document, even with access to external databases or public information.
+
+Begin by loading and reviewing the PDF document."""
+
+    return Prompt(
+        messages=[
+            {
+                "role": "user",
+                "content": {
+                    "type": "text",
+                    "text": prompt_text
+                }
+            }
+        ]
+    )
+
+
+def main():
+    """Main function to run the MCP server."""
+    mcp.run()
+
 # Entry point for running the server
 if __name__ == "__main__":
-    mcp.run()
+    main()
