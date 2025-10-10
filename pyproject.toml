@@ -1,0 +1,20 @@
+[project]
+name = "redact-mcp"
+version = "0.1.0"
+description = "MCP Server for PDF redaction using PyMuPDF"
+readme = "README.md"
+authors = [
+    { name = "Marc Hanheide", email = "marc@hanheide.net" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastmcp>=2.12.0",
+    "pymupdf>=1.24.0",
+]
+
+[project.scripts]
+redact-mcp = "redact_mcp.server:mcp"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

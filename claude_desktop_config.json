@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "pdf-redaction": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "/Users/mhanheide/workspace/redact_mcp",
+        "run",
+        "fastmcp",
+        "run",
+        "redact_mcp.server:mcp"
+      ]
+    }
+  }
+}
