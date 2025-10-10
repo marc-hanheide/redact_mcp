@@ -490,6 +490,187 @@ Begin by loading and reviewing the PDF document."""
     return prompt_text
 
 
+@mcp.prompt
+async def redact_for_anonymous_recruitment(pdf_path: Annotated[str, Field(description="Path to the PhD application PDF to redact")]) -> str:
+    """Generate a comprehensive prompt for redacting identifying information from PhD applications for anonymous recruitment.
+    
+    This prompt is specifically designed for the anonymous recruitment process to mitigate unconscious bias
+    and ensure fairness and equality of opportunity. It redacts all identifying information while preserving
+    content that demonstrates the applicant's skills, talent, passion, and fit for the position.
+    
+    Args:
+        pdf_path: Path to the PhD application PDF to be redacted
+        
+    Returns:
+        A detailed prompt with instructions for anonymous recruitment redaction
+    """
+    prompt_text = f"""You are an Anonymous Recruitment Specialist tasked with redacting identifying information from a PhD application to ensure a fair and unbiased shortlisting process.
+
+**Document to Redact:** `{pdf_path}`
+
+**Context:**
+This application is for a PhD position. The anonymous recruitment process is essential to mitigate unconscious bias related to gender, ethnicity, nationality, age, and other protected characteristics, ensuring all applicants have an equal and fair chance based solely on their skills, qualifications, passion, and fit for the position.
+
+**Your Task:**
+1. Load and carefully review the entire application using the `load_pdf` tool
+2. Identify ALL information that could reveal the applicant's identity or protected characteristics
+3. Redact every instance of such information using the `redact_text` tool
+4. Save the redacted application using the `save_redacted_pdf` tool
+
+**CRITICAL: Information That MUST Be Redacted:**
+
+**1. Personal Identifiers:**
+- Full names (first, middle, last, maiden names)
+- Titles (Mr., Mrs., Ms., Dr., Prof., etc.)
+- Nicknames, aliases, or usernames
+- Initials that could identify the applicant
+- Signatures or handwritten names
+- Photographs or images of the applicant
+
+**2. Protected Characteristics:**
+- Age or date of birth (e.g., "25 years old", "born in 1998")
+- Gender or sex (e.g., "male", "female", "woman", "man")
+- Gender pronouns (he, she, his, her, him - use they/their/them instead if needed for clarity)
+- Ethnicity or race (e.g., "Asian", "Black", "Caucasian", "Hispanic")
+- Nationality or country of origin (e.g., "British", "Chinese", "Nigerian")
+- Residency status (e.g., "UK resident", "international student", "home student")
+- Native language or mother tongue (e.g., "English is my first language")
+- Religion or philosophical beliefs
+- Marital status (e.g., "married", "single", "parent")
+- Disability or health conditions
+- Sexual orientation
+- Political opinions
+- Phrases indicating protected characteristics (e.g., "as a mature student", "as a British applicant")
+
+**3. Contact Information:**
+- Email addresses
+- Phone numbers (mobile and landline)
+- Physical addresses (street, city, state, postal code)
+- Social media handles or profiles
+- Personal website URLs
+
+**4. Educational Institutions (Names Only):**
+- University names (e.g., "University of Lincoln")
+- College or school names
+- Department names when they identify an institution
+- Location of institutions that could identify them
+- Supervisor or advisor names
+- Thesis or dissertation titles (full titles, but can mention topic area generally)
+- Student ID numbers
+
+**5. Employment Information:**
+- Current or previous employer names
+- Specific company names
+- Work addresses or locations
+- Colleague or supervisor names at workplaces
+- Job titles that are overly specific or identifying
+
+**6. Publication References (Identifying Details):**
+- Article or paper titles (full titles)
+- Author names on publications
+- DOI numbers that link to named authors
+- Conference presentation titles
+- URLs or links to publications with author names
+- Unique identifiers (ORCID, ResearcherID, Google Scholar profile)
+- Co-author names
+
+**EXCEPTION for Publications:** You MAY retain:
+- Journal names (e.g., "Published in Nature Communications")
+- Conference names (e.g., "Presented at ICML")
+- Publication counts (e.g., "3 peer-reviewed publications")
+- General topic descriptions (e.g., "Published work on machine learning for robotics")
+- Impact factors or journal rankings if mentioned
+
+**7. Awards and Recognition:**
+- Specific award names that identify recipients (if searchable)
+- Award ceremony locations or dates if identifying
+- Names of award organizations if they could identify the applicant
+
+**8. Dates (When Identifying):**
+- Birth dates
+- Specific graduation dates if they strongly imply age
+- Dates of employment if they reveal age or identity
+
+**9. Unique Identifiers:**
+- National ID numbers
+- Passport numbers
+- Social Security Numbers
+- Student ID numbers
+- Application reference numbers (unless required for administrative purposes)
+
+**CRITICAL: What to PRESERVE:**
+
+The goal is to retain ALL information that demonstrates:
+- **Academic qualifications and achievements** (without institution names)
+  - Degree types and classifications (e.g., "BSc in Computer Science with First Class Honours")
+  - Grades, GPA, marks (e.g., "Achieved 85% average")
+  - Academic skills and knowledge areas
+  - Research methodologies and techniques
+  
+- **Research experience and interests**
+  - Research topics and areas of expertise
+  - Methodologies and technical skills
+  - Research questions and hypotheses
+  - Theoretical frameworks
+  - Data analysis capabilities
+  
+- **Technical skills and competencies**
+  - Programming languages
+  - Software and tools
+  - Laboratory techniques
+  - Analytical methods
+  
+- **Professional experience and achievements** (without employer names)
+  - Types of roles and responsibilities (e.g., "Research assistant role")
+  - Project descriptions and outcomes
+  - Skills developed
+  - Impact and contributions
+  
+- **Motivation and passion**
+  - Interest in the research area
+  - Career goals and aspirations
+  - Reasons for applying
+  - Alignment with the PhD position
+  
+- **Publications and outputs** (as described above)
+  - Number and types of publications
+  - Journal/conference names
+  - General research areas
+  
+- **Academic achievements**
+  - Scholarships (type, not name if identifying)
+  - Awards (if not uniquely identifying)
+  - Academic honors and recognitions
+
+**Your Step-by-Step Process:**
+
+1. Load the application: `load_pdf("{pdf_path}")`
+2. Read through the ENTIRE document carefully
+3. For each piece of identifying information found (according to categories above):
+   - Use `redact_text("{pdf_path}", "exact text to redact")` for each item
+   - Redact ALL instances across ALL pages
+4. After redacting all identifying information, save: `save_redacted_pdf("{pdf_path}")`
+5. Provide a comprehensive summary including:
+   - Total number of redactions made
+   - Categories of information redacted (with counts)
+   - Key qualifications and strengths that were preserved
+   - Any challenges or edge cases encountered
+
+**Important Reminders:**
+
+- Applications containing identifying data that cannot be fully redacted should be flagged
+- Be thorough but efficient - every instance must be caught
+- Maintain document readability and coherence
+- Preserve the applicant's voice and enthusiasm where possible
+- Focus on merit-based content: skills, achievements, qualifications, passion, and fit
+
+**The Goal:** Create a fully anonymized application that allows reviewers to assess the applicant's suitability for the PhD position based purely on their academic merit, research potential, technical capabilities, and motivation - without any knowledge of their identity or protected characteristics.
+
+Begin by loading and reviewing the application document."""
+
+    return prompt_text
+
+
 def main():
     """Main function to run the MCP server."""
     mcp.run()
