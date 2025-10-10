@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Annotated
 from fastmcp import FastMCP, Context
 from fastmcp.exceptions import ToolError
-from fastmcp.prompts import Prompt
 from pydantic import Field
 
 # Create the MCP server
@@ -370,7 +369,7 @@ async def close_pdf(
 
 
 @mcp.prompt
-async def redact_pii(pdf_path: Annotated[str, Field(description="Path to the PDF file to redact")]) -> Prompt:
+async def redact_pii(pdf_path: Annotated[str, Field(description="Path to the PDF file to redact")]) -> str:
     """Generate a comprehensive prompt for redacting personally identifiable information (PII) from a PDF.
     
     This prompt guides the LLM to identify and redact all information that could identify individuals,
@@ -380,7 +379,7 @@ async def redact_pii(pdf_path: Annotated[str, Field(description="Path to the PDF
         pdf_path: Path to the PDF file to be redacted
         
     Returns:
-        A prompt with instructions and context for PII redaction
+        A list of messages with instructions and context for PII redaction
     """
     prompt_text = f"""You are a Privacy Protection Specialist tasked with redacting personally identifiable information (PII) from a PDF document.
 
@@ -499,17 +498,7 @@ async def redact_pii(pdf_path: Annotated[str, Field(description="Path to the PDF
 
 Begin by loading and reviewing the PDF document."""
 
-    return Prompt(
-        messages=[
-            {
-                "role": "user",
-                "content": {
-                    "type": "text",
-                    "text": prompt_text
-                }
-            }
-        ]
-    )
+    return prompt_text
 
 
 def main():
