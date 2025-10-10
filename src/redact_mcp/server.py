@@ -16,6 +16,9 @@ mcp = FastMCP(name="PDF Redaction Server")
 # Store for loaded PDFs (in-memory, keyed by file path)
 _loaded_pdfs: dict[str, fitz.Document] = {}
 
+# Store for applied redactions (keyed by file path, containing list of redacted texts)
+_applied_redactions: dict[str, list[str]] = {}
+
 
 @mcp.tool
 async def load_pdf(
@@ -54,6 +57,10 @@ async def load_pdf(
         # Store the document for later use
         _loaded_pdfs[str(path)] = doc
         
+        # Initialize redaction tracking for this PDF
+        if str(path) not in _applied_redactions:
+            _applied_redactions[str(path)] = []
+        
         # Extract text from all pages
         text_content = []
         for page_num, page in enumerate(doc, start=1):
@@ -76,21 +83,22 @@ async def load_pdf(
 @mcp.tool
 async def redact_text(
     pdf_path: Annotated[str, Field(description="Path to the loaded PDF file")],
-    text_to_redact: Annotated[str, Field(description="Text string to search for and redact")],
+    texts_to_redact: Annotated[list[str], Field(description="List of text strings to search for and redact")],
     fill_color: Annotated[tuple[float, float, float], Field(
         description="RGB color for redaction (values 0-1). Default is black (0,0,0)"
     )] = (0, 0, 0),
     ctx: Context = None
 ) -> str:
-    """Redact specific text in a loaded PDF.
+    """Redact specific texts in a loaded PDF.
     
-    This tool searches for all instances of the specified text in the PDF
+    This tool searches for all instances of the specified texts in the PDF
     and adds redaction annotations over them. The redactions are not yet
     applied to the document - use save_redacted_pdf to apply and save.
+    Only texts that haven't been previously redacted will be processed.
     
     Args:
         pdf_path: Path to the PDF file (must be already loaded)
-        text_to_redact: The text string to search for and redact
+        texts_to_redact: List of text strings to search for and redact
         fill_color: RGB color tuple (0-1 range) for the redaction box. Default is black.
         ctx: MCP context for logging
         
@@ -104,7 +112,7 @@ async def redact_text(
         path = Path(pdf_path).resolve()
         path_str = str(path)
         
-        await ctx.info(f"Redacting text in: {path}")
+        await ctx.info(f"Redacting texts in: {path}")
         
         # Check if PDF is loaded
         if path_str not in _loaded_pdfs:
@@ -114,38 +122,78 @@ async def redact_text(
         
         doc = _loaded_pdfs[path_str]
         
+        # Initialize redaction tracking for this PDF if not exists
+        if path_str not in _applied_redactions:
+            _applied_redactions[path_str] = []
+        
         # Validate color values
         if not all(0 <= c <= 1 for c in fill_color):
             raise ToolError("RGB color values must be between 0 and 1")
         
-        total_redactions = 0
-        page_redactions = []
+        # Filter out already redacted texts
+        already_redacted = []
+        new_texts = []
+        for text in texts_to_redact:
+            if text in _applied_redactions[path_str]:
+                already_redacted.append(text)
+            else:
+                new_texts.append(text)
         
-        # Search and redact on each page
-        for page_num, page in enumerate(doc, start=1):
-            # Search for the text
-            text_instances = page.search_for(text_to_redact)
+        if not new_texts:
+            skipped_msg = f"All {len(texts_to_redact)} text(s) have already been redacted. No new redactions added."
+            await ctx.info(skipped_msg)
+            return skipped_msg
+        
+        total_redactions = 0
+        text_summaries = []
+        
+        # Process each text to redact
+        for text_to_redact in new_texts:
+            text_redaction_count = 0
+            page_redactions = []
             
-            if text_instances:
-                # Add redaction annotations for each instance
-                for inst in text_instances:
-                    page.add_redact_annot(inst, fill=fill_color)
-                    total_redactions += 1
+            # Search and redact on each page
+            for page_num, page in enumerate(doc, start=1):
+                # Search for the text
+                text_instances = page.search_for(text_to_redact)
                 
-                page_redactions.append(f"Page {page_num}: {len(text_instances)} instance(s)")
+                if text_instances:
+                    # Add redaction annotations for each instance
+                    for inst in text_instances:
+                        page.add_redact_annot(inst, fill=fill_color)
+                        text_redaction_count += 1
+                        total_redactions += 1
+                    
+                    page_redactions.append(f"Page {page_num}: {len(text_instances)} instance(s)")
+            
+            if text_redaction_count > 0:
+                # Track this redaction
+                _applied_redactions[path_str].append(text_to_redact)
+                text_summaries.append(
+                    f"  '{text_to_redact}': {text_redaction_count} instance(s) across {len(page_redactions)} page(s)"
+                )
+            else:
+                text_summaries.append(f"  '{text_to_redact}': No instances found")
         
         if total_redactions == 0:
-            await ctx.warning(f"No instances of '{text_to_redact}' found in the PDF")
-            return f"No instances of '{text_to_redact}' found in the PDF"
+            msg = f"No instances of the provided texts found in the PDF"
+            await ctx.warning(msg)
+            return msg
         
-        summary = (
-            f"Added {total_redactions} redaction(s) for '{text_to_redact}':\n"
-            + "\n".join(page_redactions)
-            + "\n\nNote: Redactions are marked but not yet applied. "
-            + "Use save_redacted_pdf to apply and save the changes."
+        summary_parts = [f"Added {total_redactions} redaction(s) for {len(new_texts)} text(s):"]
+        summary_parts.extend(text_summaries)
+        
+        if already_redacted:
+            summary_parts.append(f"\nSkipped {len(already_redacted)} text(s) already redacted: {', '.join(repr(t) for t in already_redacted)}")
+        
+        summary_parts.append(
+            "\nNote: Redactions are marked but not yet applied. "
+            "Use save_redacted_pdf to apply and save the changes."
         )
         
-        await ctx.info(f"Added {total_redactions} redaction annotations")
+        summary = "\n".join(summary_parts)
+        
+        await ctx.info(f"Added {total_redactions} redaction annotations for {len(new_texts)} new text(s)")
         
         return summary
         
@@ -357,6 +405,10 @@ async def close_pdf(
         _loaded_pdfs[path_str].close()
         del _loaded_pdfs[path_str]
         
+        # Also clear redaction tracking for this PDF
+        if path_str in _applied_redactions:
+            del _applied_redactions[path_str]
+        
         await ctx.info(f"Closed PDF: {path}")
         
         return f"Successfully closed PDF: {path}"
@@ -366,6 +418,93 @@ async def close_pdf(
     except Exception as e:
         await ctx.error(f"Failed to close PDF: {str(e)}")
         raise ToolError(f"Failed to close PDF: {str(e)}")
+
+
+@mcp.tool
+async def list_applied_redactions(
+    pdf_path: Annotated[str | None, Field(
+        description="Optional path to a specific PDF file. If not provided, lists redactions for all loaded PDFs"
+    )] = None,
+    ctx: Context = None
+) -> str:
+    """List all redactions that have been applied to loaded PDF(s).
+    
+    This tool shows which texts have been marked for redaction in each PDF,
+    helping to avoid duplicate redactions and track what has already been processed.
+    
+    Args:
+        pdf_path: Optional path to a specific PDF. If not provided, lists all PDFs.
+        ctx: MCP context for logging
+        
+    Returns:
+        List of applied redactions for the specified PDF(s)
+        
+    Raises:
+        ToolError: If a specific PDF path is provided but not loaded
+    """
+    try:
+        if pdf_path:
+            # List redactions for a specific PDF
+            path = Path(pdf_path).resolve()
+            path_str = str(path)
+            
+            if path_str not in _loaded_pdfs:
+                raise ToolError(f"PDF not loaded: {path}")
+            
+            redactions = _applied_redactions.get(path_str, [])
+            
+            if not redactions:
+                await ctx.info(f"No redactions applied to: {path}")
+                return f"No redactions have been applied to: {path}"
+            
+            redaction_list = "\n".join(f"  - '{text}'" for text in redactions)
+            result = (
+                f"Applied redactions for: {path}\n"
+                f"Total: {len(redactions)} text(s) redacted\n\n"
+                f"{redaction_list}"
+            )
+            
+            await ctx.info(f"Listed {len(redactions)} redaction(s) for {path}")
+            return result
+            
+        else:
+            # List redactions for all loaded PDFs
+            if not _applied_redactions:
+                await ctx.info("No redactions applied to any PDF")
+                return "No redactions have been applied to any loaded PDFs."
+            
+            results = []
+            total_count = 0
+            
+            for pdf_path_str, redactions in _applied_redactions.items():
+                if redactions:  # Only show PDFs with redactions
+                    redaction_list = "\n".join(f"    - '{text}'" for text in redactions)
+                    results.append(
+                        f"  {pdf_path_str}:\n"
+                        f"    Total: {len(redactions)} text(s)\n"
+                        f"{redaction_list}"
+                    )
+                    total_count += len(redactions)
+            
+            if not results:
+                await ctx.info("No redactions applied to any PDF")
+                return "No redactions have been applied to any loaded PDFs."
+            
+            result = (
+                f"Applied redactions across all loaded PDFs:\n"
+                f"Total PDFs with redactions: {len(results)}\n"
+                f"Total texts redacted: {total_count}\n\n"
+                + "\n\n".join(results)
+            )
+            
+            await ctx.info(f"Listed redactions for {len(results)} PDF(s), {total_count} total texts")
+            return result
+            
+    except ToolError:
+        raise
+    except Exception as e:
+        await ctx.error(f"Failed to list redactions: {str(e)}")
+        raise ToolError(f"Failed to list redactions: {str(e)}")
 
 
 @mcp.prompt

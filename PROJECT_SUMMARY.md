@@ -7,9 +7,11 @@ A production-ready Model Context Protocol (MCP) server built with FastMCP 2 and 
 
 ### Key Features
 - ✅ Load and read PDF files with full text extraction
-- ✅ Text-based redaction (search and redact specific strings)
+- ✅ **Batch text redaction** (search and redact multiple strings at once for performance)
+- ✅ **Redaction tracking** (prevents duplicate work, tracks what's been redacted)
 - ✅ Area-based redaction (redact rectangular regions by coordinates)
 - ✅ Customizable redaction appearance (RGB color selection)
+- ✅ **List applied redactions** (audit trail and progress tracking)
 - ✅ Automatic filename generation for redacted PDFs
 - ✅ Memory management (close PDFs to free resources)
 - ✅ Comprehensive error handling with MCP ToolError
@@ -46,11 +48,12 @@ redact_mcp/
 #### Available Tools
 
 1. **load_pdf** - Load a PDF and extract text
-2. **redact_text** - Redact specific text strings
+2. **redact_text** - Redact multiple text strings at once (batch mode)
 3. **redact_area** - Redact rectangular areas by coordinates
 4. **save_redacted_pdf** - Apply redactions and save
 5. **list_loaded_pdfs** - List currently loaded PDFs
-6. **close_pdf** - Close a PDF and free memory
+6. **list_applied_redactions** - Show what has been redacted (new!)
+7. **close_pdf** - Close a PDF and free memory
 
 ### Implementation Details
 
@@ -58,15 +61,19 @@ redact_mcp/
 
 1. **In-Memory Storage**: PDFs are kept in memory during the session for fast access. Trade-off: memory usage vs. speed.
 
-2. **Lazy Redaction**: Redaction annotations are added but not applied until save_redacted_pdf is called. This allows multiple redactions before committing.
+2. **Redaction Tracking**: The server maintains a list of all texts that have been marked for redaction for each PDF. This prevents duplicate work and allows progress monitoring.
 
-3. **Automatic Naming**: By default, redacted PDFs are saved with "_redacted" suffix to prevent accidental overwrites.
+3. **Batch Processing**: The `redact_text` tool accepts a list of texts instead of a single text, allowing multiple redactions in one call for better performance.
 
-4. **Path Resolution**: All paths are resolved to absolute paths to avoid ambiguity.
+4. **Lazy Redaction**: Redaction annotations are added but not applied until save_redacted_pdf is called. This allows multiple redactions before committing.
 
-5. **Error Handling**: Uses FastMCP's ToolError for proper MCP error propagation, with descriptive messages.
+5. **Automatic Naming**: By default, redacted PDFs are saved with "_redacted" suffix to prevent accidental overwrites.
 
-6. **Context Logging**: All operations log to MCP context for transparency to the user.
+6. **Path Resolution**: All paths are resolved to absolute paths to avoid ambiguity.
+
+7. **Error Handling**: Uses FastMCP's ToolError for proper MCP error propagation, with descriptive messages.
+
+8. **Context Logging**: All operations log to MCP context for transparency to the user.
 
 #### Security Considerations
 
@@ -87,8 +94,18 @@ redact_mcp/
 #### Basic Workflow
 ```
 1. load_pdf(path) → View content
-2. redact_text(path, sensitive_string) → Mark for redaction
-3. redact_text(path, another_string) → Add more redactions
+2. redact_text(path, [sensitive_string1, sensitive_string2, ...]) → Mark multiple texts for redaction
+3. list_applied_redactions(path) → Check what's been redacted (optional)
+4. redact_text(path, [more_strings]) → Add more redactions (duplicates automatically skipped)
+5. save_redacted_pdf(path) → Apply and save
+6. close_pdf(path) → Clean up (also clears redaction tracking)
+```
+
+#### Efficient Batch Workflow
+```
+1. load_pdf(path) → View content
+2. Identify all sensitive texts → Make a list
+3. redact_text(path, [text1, text2, text3, ..., textN]) → One call for all redactions
 4. save_redacted_pdf(path) → Apply and save
 5. close_pdf(path) → Clean up
 ```
@@ -116,10 +133,14 @@ client = Client("http://localhost:8000/mcp")
 ### Performance Characteristics
 
 - **Load time**: O(n) where n = number of pages
-- **Text redaction**: O(n*m) where n = pages, m = text instances
+- **Text redaction (batch)**: O(n*m*t) where n = pages, m = text instances per page, t = number of texts to redact
+- **Text redaction (single)**: O(n*m) where n = pages, m = text instances
+- **Redaction tracking**: O(1) per text (hash-based lookup)
 - **Area redaction**: O(1) per area
-- **Memory usage**: Proportional to PDF size (kept in memory)
+- **Memory usage**: Proportional to PDF size (kept in memory) + redaction list size
 - **Save time**: O(n) where n = pages with redactions
+
+**Performance Note**: Batch redaction (passing multiple texts in one call) is significantly faster than multiple individual calls due to reduced overhead.
 
 ### Limitations (Current Version)
 
@@ -134,11 +155,13 @@ client = Client("http://localhost:8000/mcp")
 - [ ] Image redaction support
 - [ ] Regular expression pattern matching
 - [ ] OCR integration for scanned documents
-- [ ] Persistent storage layer
-- [ ] Batch processing of multiple PDFs
+- [ ] Persistent storage layer for redaction history
+- [ ] Batch processing of multiple PDFs in one call
 - [ ] Redaction templates/profiles
-- [ ] Audit logging
+- [ ] Audit logging with timestamps
 - [ ] Preview before applying redactions
+- [ ] Undo/redo redaction operations
+- [ ] Export redaction report (what was redacted where)
 
 ### Development Status
 

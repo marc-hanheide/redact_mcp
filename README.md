@@ -5,7 +5,9 @@ A Model Context Protocol (MCP) server for PDF redaction using PyMuPDF (fitz). Th
 ## Features
 
 - 📄 **Load and read PDF files** - Extract text content from PDFs for review
-- 🔍 **Text-based redaction** - Search and redact specific text strings across all pages
+- 🔍 **Batch text redaction** - Search and redact multiple text strings at once for maximum efficiency
+- 📋 **Redaction tracking** - Keep track of what's been redacted to prevent duplicate work
+- 🔎 **List applied redactions** - Audit trail showing which texts have been marked for redaction
 - 📐 **Area-based redaction** - Redact specific rectangular regions by coordinates
 - 💾 **Save redacted PDFs** - Apply redactions and save with automatic naming
 - 🎨 **Customizable redaction appearance** - Choose redaction fill colors
@@ -102,19 +104,25 @@ Load the PDF at /path/to/document.pdf
 ```
 
 ### 2. `redact_text`
-Redact all instances of specific text in a loaded PDF.
+Redact all instances of specific texts in a loaded PDF. **This tool now accepts multiple texts at once** for efficient batch redaction. It automatically tracks which texts have already been redacted to prevent duplicate work.
 
 **Parameters:**
 - `pdf_path` (string): Path to the loaded PDF file
-- `text_to_redact` (string): Text string to search for and redact
+- `texts_to_redact` (list of strings): List of text strings to search for and redact
 - `fill_color` (tuple, optional): RGB color (0-1 range) for redaction box. Default: (0, 0, 0) - black
 
-**Returns:** Summary of redaction operations
+**Returns:** Summary of redaction operations, including which texts were newly redacted and which were skipped (already redacted)
 
-**Example:**
+**Examples:**
 ```
-Redact all instances of "confidential" in /path/to/document.pdf
+# Single text
+Redact ["confidential"] in /path/to/document.pdf
+
+# Multiple texts at once (recommended for efficiency)
+Redact ["John Doe", "123-45-6789", "john.doe@email.com"] in /path/to/document.pdf
 ```
+
+**Note:** The tool tracks which texts have been redacted and will skip any texts that were already processed, preventing duplicate redactions.
 
 ### 3. `redact_area`
 Redact a specific rectangular area on a PDF page.
@@ -156,8 +164,31 @@ List all currently loaded PDF files.
 
 **Returns:** List of loaded PDF paths with page counts
 
-### 6. `close_pdf`
-Close a loaded PDF and free its resources.
+### 6. `list_applied_redactions`
+List all redactions that have been applied to loaded PDF(s). **New tool** for tracking redaction progress and avoiding duplicate work.
+
+**Parameters:**
+- `pdf_path` (string, optional): Path to a specific PDF. If not provided, lists redactions for all loaded PDFs
+
+**Returns:** List of texts that have been marked for redaction in each PDF
+
+**Examples:**
+```
+# List redactions for a specific PDF
+List applied redactions for /path/to/document.pdf
+
+# List redactions for all loaded PDFs
+List all applied redactions
+```
+
+**Use Cases:**
+- Check what has already been redacted before adding more redactions
+- Verify redaction progress during a multi-step process
+- Avoid duplicate redaction attempts
+- Generate a report of what was redacted
+
+### 7. `close_pdf`
+Close a loaded PDF and free its resources. This also clears the redaction tracking for that PDF.
 
 **Parameters:**
 - `pdf_path` (string): Path to the PDF file to close
@@ -176,29 +207,64 @@ Here's a typical workflow using this MCP server:
 2. **Review the content**
    The tool will return the full text content, which you can review to identify sensitive information.
 
-3. **Redact sensitive text**
+3. **Redact sensitive text (batch mode - recommended)**
    ```
-   Redact all instances of "Social Security Number" in /Users/me/documents/sensitive.pdf
-   Redact all instances of "123-45-6789" in /Users/me/documents/sensitive.pdf
+   Redact ["Social Security Number", "123-45-6789", "John Doe", "jane.smith@email.com"] in /Users/me/documents/sensitive.pdf
    ```
+   
+   **Pro tip:** Redacting multiple texts at once is much faster than calling the tool multiple times.
 
-4. **Redact specific areas (optional)**
+4. **Check what has been redacted (optional)**
+   ```
+   List applied redactions for /Users/me/documents/sensitive.pdf
+   ```
+   This shows you which texts have already been marked for redaction.
+
+5. **Add more redactions if needed**
+   ```
+   Redact ["Additional Text", "Another Secret"] in /Users/me/documents/sensitive.pdf
+   ```
+   The tool will skip any texts that were already redacted in step 3.
+
+6. **Redact specific areas (optional)**
    ```
    Redact the area from (50, 100) to (200, 120) on page 2 of /Users/me/documents/sensitive.pdf
    ```
 
-5. **Save the redacted PDF**
+7. **Save the redacted PDF**
    ```
    Save the redacted version of /Users/me/documents/sensitive.pdf
    ```
    This will create `/Users/me/documents/sensitive_redacted.pdf`
 
-6. **Close the PDF (optional)**
+8. **Close the PDF (optional)**
    ```
    Close /Users/me/documents/sensitive.pdf
    ```
 
 ## Technical Details
+
+### Performance Tips
+
+**Batch Redaction is Faster:**
+```
+# ❌ Slower: Multiple individual calls
+Redact ["John Doe"] in document.pdf
+Redact ["123-45-6789"] in document.pdf  
+Redact ["jane@email.com"] in document.pdf
+
+# ✅ Faster: Single batch call
+Redact ["John Doe", "123-45-6789", "jane@email.com"] in document.pdf
+```
+
+**Why batch redaction is better:**
+- Reduces tool invocation overhead
+- Scans the PDF only once
+- Applies all redactions in a single pass
+- Automatically prevents duplicate redactions
+- Provides a single summary of all operations
+
+**Best Practice:** Collect all texts to redact first, then make one batch call.
 
 ### Dependencies
 
@@ -208,6 +274,8 @@ Here's a typical workflow using this MCP server:
 ### Architecture
 
 - **In-memory storage**: Loaded PDFs are kept in memory for fast access during redaction operations
+- **Redaction tracking**: The server tracks which texts have been redacted to prevent duplicate work
+- **Batch processing**: Multiple texts can be redacted in a single tool call for improved performance
 - **Lazy application**: Redaction annotations are added but not applied until `save_redacted_pdf` is called
 - **Error handling**: Uses FastMCP's `ToolError` for proper error propagation to MCP clients
 - **Context logging**: All operations log to the MCP context for transparency
