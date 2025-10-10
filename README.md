@@ -244,7 +244,7 @@ redact_mcp/
 
 ## License
 
-[Add your license here]
+Apache-2.0
 
 ## Contributing
 
