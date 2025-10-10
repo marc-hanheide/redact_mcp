@@ -190,10 +190,6 @@ Expected output:
 3. **FastMCP Cloud**: Hosted deployment (recommended)
 4. **Self-hosted**: Docker/container deployment
 
-### License
-
-[Specify your license]
-
 ### Contributing
 
 Contributions welcome! Focus areas:
