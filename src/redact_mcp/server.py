@@ -427,7 +427,6 @@ async def redact_pii(pdf_path: Annotated[str, Field(description="Path to the PDF
 - Current employer names
 - Job titles (when identifying)
 - Work locations
-- Professional affiliations or memberships
 - LinkedIn profile URLs
 - ORCID or ResearcherID numbers
 
@@ -448,34 +447,24 @@ async def redact_pii(pdf_path: Annotated[str, Field(description="Path to the PDF
 - Any reference numbers that could identify individuals
 
 **8. Contextual Identifiers:**
-- Specific dates that could identify someone (graduation dates, birth dates)
+- Specific dates that could identify someone clearly (birth dates)
 - Photographs or image captions mentioning names
 - Signatures or handwritten names
-- Award names that identify recipients
-- Publication titles authored by specific individuals
-- Conference presentations with author names
+- Award names that identify recipients clearly
+- Publication authors
 
 **Important Guidelines:**
 
-1. **Be Thorough:** Read the document carefully. PII can appear in:
-   - Headers and footers
-   - Metadata references
-   - Citations and references
-   - Acknowledgments sections
-   - Author information
-   - Contact sections
-   - Biographical statements
+1. **Be Thorough:** Read the document carefully. 
 
 2. **Context Matters:** Consider whether information could be cross-referenced with public sources to identify someone. For example:
    - "PhD student in Computer Science at [REDACTED] working on neural networks" → also redact field specifics if too identifying
    - Unique research topics or rare specializations
    - Specific project names that appear in public databases
 
-3. **Err on the Side of Caution:** If you're unsure whether something is identifying, redact it.
+3. **Preserve Structure:** Try to maintain the document's overall structure and readability where possible.
 
-4. **Preserve Structure:** Try to maintain the document's overall structure and readability where possible.
-
-5. **Generic Terms:** Replace with generic terms when appropriate:
+4. **Generic Terms:** Replace with generic terms when appropriate:
    - Names → [NAME REDACTED]
    - Universities → [INSTITUTION REDACTED]
    - Countries → [LOCATION REDACTED]
@@ -494,7 +483,7 @@ async def redact_pii(pdf_path: Annotated[str, Field(description="Path to the PDF
    - Categories of information redacted
    - Any challenges or uncertain cases
 
-**Remember:** The goal is complete anonymization. No one should be able to identify any individual from the redacted document, even with access to external databases or public information.
+**Remember:** The goal is complete anonymization. No one should be able to identify any individual from the redacted document, even with access to external databases or public information. But retain as much information to facilitate an objective assessment of the document's content and purpose as possible.
 
 Begin by loading and reviewing the PDF document."""
 
