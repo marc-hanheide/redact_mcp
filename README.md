@@ -2,6 +2,10 @@
 
 A Model Context Protocol (MCP) server for PDF redaction using PyMuPDF (fitz). This server provides tools for loading PDFs, identifying and redacting sensitive text, and saving redacted documents.
 
+<a href="https://glama.ai/mcp/servers/@marc-hanheide/redact_mcp">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/@marc-hanheide/redact_mcp/badge" alt="PDF Redaction Server MCP server" />
+</a>
+
 ## Features
 
 - 📄 **Load and read PDF files** - Extract text content from PDFs for review
